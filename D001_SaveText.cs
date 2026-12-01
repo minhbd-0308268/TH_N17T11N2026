@@ -1,6 +1,7 @@
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using MessageBox = System.Windows.Forms.MessageBox;
 
@@ -16,51 +17,70 @@ namespace TH_B9
             Document doc = uidoc.Document;
             string modelPath = doc.PathName;
             string modelTitle = doc.Title;
-            StreamWriter sw = new StreamWriter(modelPath.Replace(doc.Title + ".rvt", "Result.txt"));
-            sw.WriteLine("BaseConstraint\tVolumne\tArea\tLength");
+            string txtPath = !string.IsNullOrEmpty(modelPath)
+                ? modelPath.Replace(modelTitle + ".rvt", "Result.txt")
+                : "E:\\học tập\\Bộ môn lt ứd trong xd\\LaptrinhBIM\\B9\\Result.txt";
+            StreamWriter sw = new StreamWriter(txtPath);
+            sw.WriteLine("Category\tId\tName\tBaseConstraint\tVolume\tArea\tLength");
             foreach (ElementId elemId in ids)
             {
                 Element elem = doc.GetElement(elemId);
-                Wall wall = elem as Wall;
-                if (wall != null)
+                if (elem != null)
                 {
-                    string condition = findCondition(wall, doc);
-                    double volume = findVolume(wall);
-                    double area = findArea(wall);
-                    double length = findLength(wall);
-                    sw.WriteLine(condition + "\t" + volume + "\t" + area + "\t" + length);
+                    string category = elem.Category != null ? elem.Category.Name : "";
+                    string condition = findCondition(elem, doc);
+                    double volume = findVolume(elem);
+                    double area = findArea(elem);
+                    double length = findLength(elem);
+                    sw.WriteLine(category + "\t" + elem.Id + "\t" + elem.Name + "\t" + condition + "\t" + volume + "\t" + area + "\t" + length);
                 }
             }
             sw.Close();
-            MessageBox.Show("Đã lưu file dữ liệu của tường thành công");
+            Process.Start(new ProcessStartInfo(txtPath) { UseShellExecute = true });
+            MessageBox.Show("Đã lưu file dữ liệu các cấu kiện đã chọn thành công:\n" + txtPath);
             return Result.Succeeded;
         }
 
         private double findVolume(Element elem)
         {
             double volume = 0.0;
-            volume = elem.LookupParameter("Volume").AsDouble();
+            Parameter p = elem.LookupParameter("Volume");
+            if (p != null)
+                volume = p.AsDouble();
             return volume;
         }
 
         private string findCondition(Element elem, Document doc)
         {
-            string name = null;
-            name = doc.GetElement(elem.LookupParameter("Base Constraint").AsElementId()).Name;
+            string name = "";
+            Parameter p = elem.LookupParameter("Base Constraint")
+                       ?? elem.LookupParameter("Base Level")
+                       ?? elem.LookupParameter("Reference Level")
+                       ?? elem.LookupParameter("Level");
+            if (p != null)
+            {
+                Element level = doc.GetElement(p.AsElementId());
+                if (level != null)
+                    name = level.Name;
+            }
             return name;
         }
 
         private double findArea(Element elem)
         {
             double area = 0.0;
-            area = elem.LookupParameter("Area").AsDouble();
+            Parameter p = elem.LookupParameter("Area");
+            if (p != null)
+                area = p.AsDouble();
             return area;
         }
 
         private double findLength(Element elem)
         {
             double length = 0.0;
-            length = elem.LookupParameter("Length").AsDouble();
+            Parameter p = elem.LookupParameter("Length");
+            if (p != null)
+                length = p.AsDouble();
             return length;
         }
     }

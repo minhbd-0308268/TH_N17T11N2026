@@ -2,6 +2,8 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Text;
 using MessageBox = System.Windows.Forms.MessageBox;
@@ -15,10 +17,16 @@ namespace TH_B9
         {
             UIDocument uidoc = commandData.Application.ActiveUIDocument;
             Document doc = uidoc.Document;
-            FilteredElementCollector collector = new FilteredElementCollector(doc);
+            ICollection<ElementId> selectedIds = uidoc.Selection.GetElementIds();
+            if (selectedIds.Count == 0)
+            {
+                MessageBox.Show("Chưa có đối tượng Structural Column nào được chọn!");
+                return Result.Succeeded;
+            }
+            FilteredElementCollector collector = new FilteredElementCollector(doc, selectedIds);
             ElementCategoryFilter filter = new ElementCategoryFilter(BuiltInCategory.OST_StructuralColumns);
             IList<Element> columnList = collector.WherePasses(filter).WhereElementIsNotElementType().ToElements();
-            StringBuilder output = new StringBuilder("Tất cả các Structural Column trong BIM model :" + columnList.Count() + "\r\n");
+            StringBuilder output = new StringBuilder("Các Structural Column đã chọn :" + columnList.Count() + "\r\n");
             foreach (Element e1 in columnList)
             {
                 string elemName = e1.Id.ToString() + "\n";
@@ -27,12 +35,29 @@ namespace TH_B9
                 double hh1 = ChangeUnitFeetToMillimeter(h1.AsDouble());
                 Parameter b = type.LookupParameter("b");
                 double bb1 = ChangeUnitFeetToMillimeter(b.AsDouble());
-                elemName = elemName + "h = " + hh1.ToString() + "\n";
-                elemName = elemName + "b = " + bb1.ToString() + "\n";
+                Parameter volume = e1.LookupParameter("Volume");
+                double vol = volume != null ? ChangeUnitCubicFeetToCubicMeter(volume.AsDouble()) : 0;
+                Parameter length = e1.LookupParameter("Length");
+                double len = length != null ? ChangeUnitFeetToMillimeter(length.AsDouble()) : 0;
+                elemName = elemName + "h = " + hh1.ToString() + " mm\n";
+                elemName = elemName + "b = " + bb1.ToString() + " mm\n";
+                elemName = elemName + "Volume = " + vol.ToString() + " m3\n";
+                elemName = elemName + "Length = " + len.ToString() + " mm\n";
                 output.Append(elemName);
                 output.AppendLine();
             }
-            MessageBox.Show(output.ToString());
+
+            string modelPath = doc.PathName;
+            string txtPath = !string.IsNullOrEmpty(modelPath)
+                ? modelPath.Replace(doc.Title + ".rvt", "Result_Columns.txt")
+                : "E:\\học tập\\Bộ môn lt ứd trong xd\\LaptrinhBIM\\B9\\Result_Columns.txt";
+            using (StreamWriter sw = new StreamWriter(txtPath))
+            {
+                sw.Write(output.ToString());
+            }
+
+            Process.Start(new ProcessStartInfo(txtPath) { UseShellExecute = true });
+            MessageBox.Show(output.ToString() + "\nĐã xuất file: " + txtPath);
             return Result.Succeeded;
         }
 
@@ -40,6 +65,13 @@ namespace TH_B9
         {
             double value;
             value = Math.Round(UnitUtils.Convert(Value, UnitTypeId.Feet, UnitTypeId.Millimeters), 2);
+            return value;
+        }
+
+        static double ChangeUnitCubicFeetToCubicMeter(double Value)
+        {
+            double value;
+            value = Math.Round(UnitUtils.Convert(Value, UnitTypeId.CubicFeet, UnitTypeId.CubicMeters), 3);
             return value;
         }
     }
