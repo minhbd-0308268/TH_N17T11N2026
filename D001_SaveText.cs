@@ -16,9 +16,8 @@ namespace TH_B9
             ICollection<ElementId> ids = uidoc.Selection.GetElementIds();
             Document doc = uidoc.Document;
             string modelPath = doc.PathName;
-            string modelTitle = doc.Title;
-            string txtPath = !string.IsNullOrEmpty(modelPath)
-                ? modelPath.Replace(modelTitle + ".rvt", "Result.txt")
+            string txtPath = !string.IsNullOrEmpty(modelPath) && !string.IsNullOrEmpty(Path.GetDirectoryName(modelPath))
+                ? Path.Combine(Path.GetDirectoryName(modelPath), "Result.txt")
                 : "E:\\học tập\\Bộ môn lt ứd trong xd\\LaptrinhBIM\\B9\\Result.txt";
             StreamWriter sw = new StreamWriter(txtPath);
             sw.WriteLine("Category\tId\tName\tBaseConstraint\tVolume\tArea\tLength");
